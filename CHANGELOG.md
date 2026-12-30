@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `CRAWL4AI_LLM_EXTRACTION_MAX_CHARS` and `CRAWL4AI_LLM_EXTRACTION_MAX_TOKENS` set how much of a page the LLM extraction tools send and how long the reply may be. The defaults keep the previous limits (40,000 characters, 50,000 for `intelligent_extract`, and 4,000 tokens).
+- The LLM extraction tools warn when a page was cut to fit the limit: `intelligent_extract` and `extract_entities` in `warnings`, `extract_structured_data` in `extracted_data.warning`.
+
+### Fixed
+- `intelligent_extract`, `extract_entities` with `use_llm` and LLM-based `extract_structured_data` sent the start of the page HTML to the LLM. On pages with heavy markup that held menus and banners but not the page body. They now send the page markdown, or the HTML when there is no markdown.
+- `extract_structured_data` with `extraction_type: "llm"` never called the LLM. It ran a basic crawl and failed with `'NoneType' object is not subscriptable`. It now runs the LLM extraction, and returns an error when `extraction_schema` is missing.
+
 ## [0.5.0] - 2026-11-07
 
 ### Added
