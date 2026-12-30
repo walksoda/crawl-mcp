@@ -160,6 +160,8 @@ The server loads a `.env` file from the repository root, or from the current dir
 | `GOOGLE_SEARCH_MODE` | none | Read only when `SEARCH_ENGINE` is unset: `custom_search_only` means `google_custom`. `hybrid` and `googlesearch_only` mean `auto` (googlesearch-python was removed) |
 | `CRAWL4AI_BROWSER_TYPE` | unset | `chromium`, `firefox`, or `webkit` forces one browser. When unset, the crawler tries WebKit and then Chromium. The undetected browser always uses Chromium |
 | `CRAWL4AI_CACHE_TTL_SECONDS` | `3600` | Seconds a fetched page counts as fresh. After that, the next crawl of the URL bypasses the cache and fetches it again. `0` disables expiry, so cached pages are always reused |
+| `CRAWL4AI_LLM_EXTRACTION_MAX_CHARS` | `40000` (`50000` for `intelligent_extract`) | Characters of page markdown sent to the LLM by `intelligent_extract`, `extract_entities` with `use_llm`, and `extract_structured_data` with `extraction_type: "llm"`. The response carries a warning when a page is cut. Values that are not positive integers fall back to the default with a warning |
+| `CRAWL4AI_LLM_EXTRACTION_MAX_TOKENS` | `4000` | Token limit for the LLM's reply in the same tools. Raise it with the limit above: a reply that is cut off is not valid JSON and comes back as raw text. It must not exceed the model's own output limit |
 | `CRAWL4AI_MCP_LOG_LEVEL` | unset (no logging) | `DEBUG`, `INFO`, `WARNING`, or `ERROR` writes log records to stderr. The server reads it before it loads `.env`, so set it in the process environment or the client's `env` block |
 
 `FASTMCP_LOG_LEVEL` has no effect on this server; use `CRAWL4AI_MCP_LOG_LEVEL` instead. Diagnostics go to stderr.

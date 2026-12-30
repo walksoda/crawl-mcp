@@ -9,6 +9,7 @@ import json
 from typing import Any, Dict, Optional
 
 from ..models import CrawlRequest
+from ..utils.llm_page_text import llm_max_tokens, llm_page_text
 
 
 async def _internal_intelligent_extract(
@@ -66,6 +67,9 @@ async def _internal_intelligent_extract(
             client = LLMExtractionClient.from_config(llm_provider, llm_model)
 
             # Prepare extraction prompt
+            page_text, input_warning = llm_page_text(
+                crawl_result.content, crawl_result.markdown, 50000
+            )
             extraction_prompt = f"""
             You are an expert content analyst. Your task is to extract specific information from web content based on the extraction goal.
 
@@ -92,7 +96,7 @@ async def _internal_intelligent_extract(
             }}
 
             CONTENT TO ANALYZE:
-            {crawl_result.content[:50000]}  # Limit content to prevent token overflow
+            {page_text}
             """
 
             system_message = "You are an expert content analyst specializing in precise information extraction."
@@ -101,7 +105,7 @@ async def _internal_intelligent_extract(
                 prompt=extraction_prompt,
                 system_message=system_message,
                 temperature=0.1,
-                max_tokens=4000
+                max_tokens=llm_max_tokens()
             )
 
             # Parse JSON response
@@ -121,6 +125,7 @@ async def _internal_intelligent_extract(
                         "extraction_confidence": extraction_data.get("extraction_confidence", "Medium"),
                         "missing_information": extraction_data.get("missing_information", []),
                         "processing_method": "llm_intelligent_extraction",
+                        **({"warnings": [input_warning]} if input_warning else {}),
                         "llm_provider": client.provider,
                         "llm_model": client.model,
                         "original_content_length": len(crawl_result.content) if crawl_result.content else 0,
@@ -141,6 +146,7 @@ async def _internal_intelligent_extract(
                         "extraction_confidence": "Medium",
                         "missing_information": [],
                         "processing_method": "llm_intelligent_extraction_fallback",
+                        **({"warnings": [input_warning]} if input_warning else {}),
                         "llm_provider": client.provider,
                         "llm_model": client.model,
                         "original_content_length": len(crawl_result.content) if crawl_result.content else 0,

@@ -459,7 +459,7 @@ def register_extraction_tools(mcp, get_modules):
                             fallback_response = {
                                 "success": True,
                                 "url": url,
-                                "extracted_data": {"raw_content": fallback_result.get("content", "")[:500] + "..."},
+                                "extracted_data": {"raw_content": (fallback_result.get("content") or fallback_result.get("markdown") or "")[:500] + "..."},
                                 "processing_method": "fallback_crawl_only",
                                 "content": fallback_result.get("content", ""),
                                 "markdown": fallback_result.get("markdown", ""),
@@ -493,7 +493,7 @@ def register_extraction_tools(mcp, get_modules):
                             fallback_response = {
                                 "success": True,
                                 "url": url,
-                                "extracted_data": {"raw_content": fallback_result.get("content", "")[:500] + "..."},
+                                "extracted_data": {"raw_content": (fallback_result.get("content") or fallback_result.get("markdown") or "")[:500] + "..."},
                                 "processing_method": "fallback_crawl_after_css_error",
                                 "content": fallback_result.get("content", ""),
                                 "markdown": fallback_result.get("markdown", ""),
@@ -512,8 +512,33 @@ def register_extraction_tools(mcp, get_modules):
                         "error": f"CSS extraction error: {str(e)}"
                     }
 
+            elif extraction_type == "llm":
+                if not extraction_schema:
+                    return {
+                        "success": False,
+                        "url": url,
+                        "error": "extraction_type='llm' requires extraction_schema, a mapping of field name -> description of what to extract.",
+                        "example": {"company_name": "the name of the company", "founded": "year founded"},
+                    }
+
+                from ..models.extraction_models import StructuredExtractionRequest
+
+                llm_result = _convert_result_to_dict(await web_crawling.extract_structured_data(
+                    StructuredExtractionRequest(
+                        url=url,
+                        extraction_schema=extraction_schema,
+                        extraction_type="llm",
+                        # Use the server's configured defaults, not the
+                        # request model's "openai" / "gpt-3.5-turbo".
+                        llm_provider=None,
+                        llm_model=None,
+                    )
+                ))
+                llm_result["processing_method"] = "llm_structured_extraction"
+                return apply_token_limit(_persist(llm_result), max_tokens=25000)
+
             else:
-                # Fallback to basic crawling or LLM extraction
+                # Fallback to basic crawling
                 crawl_result = _convert_result_to_dict(await web_crawling.crawl_url(
                     url=url,
                     generate_markdown=generate_markdown,
@@ -538,7 +563,7 @@ def register_extraction_tools(mcp, get_modules):
                 if crawl_result.get("success", False):
                     crawl_result["processing_method"] = "basic_crawl_fallback"
                     crawl_result["note"] = "Used basic crawling - structured extraction not configured"
-                    crawl_result["extracted_data"] = {"raw_content": crawl_result.get("content", "")[:500] + "..."}
+                    crawl_result["extracted_data"] = {"raw_content": (crawl_result.get("content") or crawl_result.get("markdown") or "")[:500] + "..."}
 
                 # Apply token limit fallback before returning
                 return apply_token_limit(_persist(crawl_result), max_tokens=25000)
@@ -558,7 +583,7 @@ def register_extraction_tools(mcp, get_modules):
                     fallback_response = {
                         "success": True,
                         "url": url,
-                        "extracted_data": {"raw_content": fallback_result.get("content", "")[:500] + "..."},
+                        "extracted_data": {"raw_content": (fallback_result.get("content") or fallback_result.get("markdown") or "")[:500] + "..."},
                         "processing_method": "emergency_fallback",
                         "content": fallback_result.get("content", ""),
                         "markdown": fallback_result.get("markdown", ""),

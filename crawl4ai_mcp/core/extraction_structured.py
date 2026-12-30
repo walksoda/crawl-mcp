@@ -9,6 +9,7 @@ import json
 from typing import Any, Dict, Optional
 
 from ..models import CrawlRequest, CrawlResponse, StructuredExtractionRequest
+from ..utils.llm_page_text import llm_max_tokens, llm_page_text
 
 
 async def _internal_extract_structured_data(request: StructuredExtractionRequest) -> CrawlResponse:
@@ -86,6 +87,9 @@ async def _internal_extract_structured_data(request: StructuredExtractionRequest
                         schema_items.append(f"- {field}: {description}")
                     schema_description = "\n".join(schema_items)
 
+                page_text, input_warning = llm_page_text(
+                    crawl_result.content, crawl_result.markdown, 40000
+                )
                 structured_prompt = f"""
                 You are an expert data extraction specialist. Extract structured data from the given web content according to the specified schema.
 
@@ -113,7 +117,7 @@ async def _internal_extract_structured_data(request: StructuredExtractionRequest
                 }}
 
                 WEB CONTENT TO ANALYZE:
-                {crawl_result.content[:40000]}  # Limit content to prevent token overflow
+                {page_text}
                 """
 
                 system_message = "You are an expert data extraction specialist focused on accuracy and structured output."
@@ -122,7 +126,7 @@ async def _internal_extract_structured_data(request: StructuredExtractionRequest
                     prompt=structured_prompt,
                     system_message=system_message,
                     temperature=0.1,
-                    max_tokens=4000
+                    max_tokens=llm_max_tokens()
                 )
 
                 if extracted_content:
@@ -138,6 +142,7 @@ async def _internal_extract_structured_data(request: StructuredExtractionRequest
                             extracted_data={
                                 "structured_data": extraction_result.get("structured_data", {}),
                                 "extraction_method": "llm_based",
+                                **({"warning": input_warning} if input_warning else {}),
                                 "extraction_confidence": extraction_result.get("extraction_confidence", "Medium"),
                                 "found_fields": extraction_result.get("found_fields", []),
                                 "missing_fields": extraction_result.get("missing_fields", []),
@@ -159,6 +164,7 @@ async def _internal_extract_structured_data(request: StructuredExtractionRequest
                             extracted_data={
                                 "structured_data": {"raw_extraction": str(extracted_content)},
                                 "extraction_method": "llm_based_fallback",
+                                **({"warning": input_warning} if input_warning else {}),
                                 "extraction_confidence": "Low",
                                 "found_fields": [],
                                 "missing_fields": list(request.extraction_schema.keys()) if request.extraction_schema else [],

@@ -160,6 +160,8 @@ python -m crawl4ai_mcp.server --transport streamable-http --host 127.0.0.1 --por
 | `GOOGLE_SEARCH_MODE` | なし | `SEARCH_ENGINE` が未設定のときだけ読む。`custom_search_only` は `google_custom` として扱う。`hybrid` と `googlesearch_only` は `auto` として扱う（googlesearch-python は削除した） |
 | `CRAWL4AI_BROWSER_TYPE` | 未設定 | `chromium`、`firefox`、`webkit` のどれかを指定するとそのブラウザだけを使う。未設定ならWebKit、Chromiumの順に試す。検出回避ブラウザは常にChromium |
 | `CRAWL4AI_CACHE_TTL_SECONDS` | `3600` | 取得したページを新しいとみなす秒数。過ぎると、次にそのURLをクロールしたときにキャッシュを使わず取り直す。`0` なら期限なしで、キャッシュを使い続ける |
+| `CRAWL4AI_LLM_EXTRACTION_MAX_CHARS` | `40000`（`intelligent_extract` は `50000`） | `intelligent_extract`、`use_llm` を指定した `extract_entities`、`extraction_type: "llm"` の `extract_structured_data` がLLMに送るページのmarkdownの文字数。ページを途中で切ったときはレスポンスに警告が入る。正の整数でない値は警告を出してデフォルトに戻す |
+| `CRAWL4AI_LLM_EXTRACTION_MAX_TOKENS` | `4000` | 同じツールでのLLMの応答のトークン数の上限。上の値を増やすときは一緒に増やす。途中で切れた応答はJSONとして読めず、生のテキストのまま返る。モデル自体の出力上限を超えないこと |
 | `CRAWL4AI_MCP_LOG_LEVEL` | 未設定（ログなし） | `DEBUG`、`INFO`、`WARNING`、`ERROR` のどれかでログをstderrに出す。`.env` を読み込む前に参照するので、プロセスの環境変数かクライアントの `env` ブロックで設定する |
 
 `FASTMCP_LOG_LEVEL` はこのサーバーでは効かないので、ログを出すときは `CRAWL4AI_MCP_LOG_LEVEL` を使ってください。診断はstderrに出ます。

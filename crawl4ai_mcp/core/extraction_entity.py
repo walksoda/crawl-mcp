@@ -10,6 +10,7 @@ import json
 from typing import Any, Dict, List, Optional
 
 from ..models import CrawlRequest
+from ..utils.llm_page_text import llm_max_tokens, llm_page_text
 
 
 # Built-in regex patterns for the non-LLM path. Keys are the canonical
@@ -268,6 +269,9 @@ async def _internal_llm_extract_entities(
 
         entity_types_text = "\n".join(requested_entities)
 
+        page_text, input_warning = llm_page_text(
+            crawl_result.content, crawl_result.markdown, 40000
+        )
         extraction_prompt = f"""
 You are an expert entity extraction specialist. Extract all instances of the specified entity types from the given web content.
 
@@ -306,7 +310,7 @@ Please provide a JSON response with the following structure:
 }}
 
 WEB CONTENT TO ANALYZE:
-{content[:40000]}  # Limit content to prevent token overflow
+{page_text}
 """
 
         system_message = "You are an expert entity extraction specialist focused on accuracy and comprehensive extraction."
@@ -315,7 +319,7 @@ WEB CONTENT TO ANALYZE:
             prompt=extraction_prompt,
             system_message=system_message,
             temperature=0.1,
-            max_tokens=4000
+            max_tokens=llm_max_tokens()
         )
 
         if extracted_content:
@@ -347,6 +351,7 @@ WEB CONTENT TO ANALYZE:
                     "entities": processed_entities,
                     "entity_types_requested": entity_types,
                     "processing_method": "llm_extraction",
+                    **({"warnings": [input_warning]} if input_warning else {}),
                     "llm_provider": client.provider,
                     "llm_model": client.model,
                     "content_length": len(content),
@@ -365,6 +370,7 @@ WEB CONTENT TO ANALYZE:
                     "entities": {"raw_extraction": [str(extracted_content)]},
                     "entity_types_requested": entity_types,
                     "processing_method": "llm_extraction_fallback",
+                    **({"warnings": [input_warning]} if input_warning else {}),
                     "llm_provider": client.provider,
                     "llm_model": client.model,
                     "content_length": len(content),
